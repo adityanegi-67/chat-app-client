@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import axiosInstance from "../api/axios";
 import { getSocket } from "../socket/socket";
 import { useAuth } from "../context/authContext";
+import MessageInput from "./MessageInput.jsx"
 
 function ChatWindow({ selectedUser }) {
   const [messages, setMessages] = useState([]);
@@ -52,21 +53,16 @@ function ChatWindow({ selectedUser }) {
       <h3>Chatting with: {selectedUser.username}</h3>
       <div style={{ flex: 1, overflowY: "auto", border: "1px solid #444", padding: "10px" }}>
         {messages.map((msg) => (
-          <div
-            key={msg._id}
-            style={{
-              textAlign: msg.sender === user._id ? "right" : "left",
-              margin: "5px 0",
-            }}
-          >
+          <div key={msg._id} style={{ textAlign: msg.sender === user._id ? "right" : "left", margin: "5px 0" }}>
             <span style={{ padding: "5px 10px", background: "#333", borderRadius: "6px", display: "inline-block" }}>
               {msg.content}
             </span>
           </div>
         ))}
       </div>
+      <MessageInput selectedUser={selectedUser} />
     </div>
-  );
+  );;
 }
 
 export default ChatWindow;

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react"
+import { createContext, useContext, useState, useEffect} from "react"
 import { getSocket, connectSocket, disconnectSocket } from "../socket/socket.js"
 
 const AuthContext = createContext()
@@ -8,6 +8,12 @@ export function AuthProvider({children}){
         const saved = localStorage.getItem("user")
         return saved? JSON.parse(saved): null
     })
+
+    useEffect(() => {
+        if(user){
+            connectSocket()
+        }
+    }, [])
 
     const login = (token, userData) => {
         localStorage.setItem('token', token)

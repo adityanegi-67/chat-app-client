@@ -1,26 +1,34 @@
 import { useState, useRef } from "react";
 import { Send } from "lucide-react";
 import { getSocket } from "../socket/socket.js";
+import { encryptMessage } from "../crypto/crypto.js";
 
-function MessageInput({ selectedUser, disabled = false }) {
+function MessageInput({ selectedUser, sharedKey, disabled = false }) {
   const [content, setContent] = useState("");
   const textareaRef = useRef(null);
 
-  const sendMessage = () => {
+  const sendMessage = async () => {
     const trimmed = content.trim();
-    if (!trimmed || disabled) return;
+    if (!trimmed || disabled || !sharedKey) return;
 
     const socket = getSocket();
     if (!socket) return;
 
-    socket.emit("sendMessage", {
-      receiverId: selectedUser._id,
-      content: trimmed,
-    });
+    try {
+      const { ciphertext, iv } = await encryptMessage(trimmed, sharedKey);
 
-    setContent("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
+      socket.emit("sendMessage", {
+        receiverId: selectedUser._id,
+        ciphertext,
+        iv,
+      });
+
+      setContent("");
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+      }
+    } catch (err) {
+      console.error("Failed to encrypt message:", err);
     }
   };
 
@@ -45,7 +53,7 @@ function MessageInput({ selectedUser, disabled = false }) {
     }
   };
 
-  const canSend = content.trim().length > 0 && !disabled;
+  const canSend = content.trim().length > 0 && !disabled && Boolean(sharedKey);
 
   return (
     <form
@@ -62,7 +70,9 @@ function MessageInput({ selectedUser, disabled = false }) {
           disabled={disabled}
           placeholder={
             disabled
-              ? "Reconnecting to chat..."
+              ? !sharedKey
+              ? "Setting up encryption..."
+              : "Reconnecting to chat..."
               : `Message @${selectedUser.username}...`
           }
           className="flex-1 bg-transparent resize-none text-sm text-ink placeholder:text-stone/60 focus:outline-none py-1.5 max-h-32 leading-relaxed disabled:opacity-50"

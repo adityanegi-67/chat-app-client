@@ -13,6 +13,7 @@
     "@react-oauth/google": "^0.13.5",
     "@tailwindcss/postcss": "^4.3.5",
     "axios": "^1.18.1",
+    "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "react": "^19.2.7",

@@ -5,6 +5,8 @@ import { getSocket } from "../socket/socket";
 import { useAuth } from "../context/authContext";
 import MessageInput from "./MessageInput.jsx";
 import Avatar from "./Avatar.jsx";
+import { getPrivateKey } from "../crypto/keyStore.js"
+import { importPublicKey, deriveSharedKey, decryptMessage } from "../crypto/crypto.js"
 
 function formatTime(dateStr) {
   if (!dateStr) return "";
@@ -30,9 +32,27 @@ function formatDayLabel(dateStr) {
   });
 }
 
+async function safeDecrypt(msg, sharedKey) {
+  if(!msg.ciphertext || !msg.iv) return msg;
+  try{
+    const content = await decryptMessage(
+      {
+        ciphertext: msg.ciphertext,
+        iv: msg.iv
+      },
+      sharedKey
+    )
+    return {...msg, content}
+  }
+  catch{
+    return {...msg, content: "Unable to decrypt message."}
+  }
+}
+
 function ChatWindow({ selectedUser, onBack }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [sharedKey, setSharedKey] = useState(null)
   const [socketConnected, setSocketConnected] = useState(
     () => Boolean(getSocket()?.connected)
   );
@@ -63,9 +83,35 @@ function ChatWindow({ selectedUser, onBack }) {
     };
   }, [user]);
 
+  // Derive shared AES-GCM key whenever selectedUser changes
+  useEffect(() => {
+    let cancelled = false;
+    setSharedKey(null);
+    setMessages([]);
+
+    if (!user?._id || !selectedUser?.publicKey) return;
+
+    const initEncryption = async () => {
+      try {
+        const myPrivateKey = await getPrivateKey(user._id);
+        if (!myPrivateKey) return;
+        const theirPublicKey = await importPublicKey(selectedUser.publicKey);
+        const key = await deriveSharedKey(myPrivateKey, theirPublicKey);
+        if (!cancelled) setSharedKey(key);
+      } catch (err) {
+        console.error("Failed to derive shared key:", err);
+      }
+    };
+
+    initEncryption();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?._id, selectedUser?._id, selectedUser?.publicKey]);
+
   // Load history whenever the selected user changes
   useEffect(() => {
-    if (!selectedUser) return;
+    if (!selectedUser || !sharedKey) return;
 
     let cancelled = false;
     const fetchHistory = async () => {
@@ -73,8 +119,12 @@ function ChatWindow({ selectedUser, onBack }) {
       setSocketError("");
       try {
         const res = await axiosInstance.get(`/messages/${selectedUser._id}`);
+        const rawMessages = res.data.data || []
+        const decrypted = await Promise.all(
+          rawMessages.map((msg) => safeDecrypt(msg, sharedKey))
+        )
         if (!cancelled) {
-          setMessages(res.data.data || []);
+          setMessages(decrypted);
         }
       } catch (err) {
         console.error("Failed to load messages:", err);
@@ -87,22 +137,23 @@ function ChatWindow({ selectedUser, onBack }) {
     return () => {
       cancelled = true;
     };
-  }, [selectedUser]);
+  }, [selectedUser?._id, sharedKey]);
 
   // Listen for live incoming messages
   useEffect(() => {
     const socket = getSocket();
-    if (!socket || !selectedUser || !user) return;
+    if (!socket || !selectedUser || !user || !sharedKey) return;
 
-    const handleReceive = (message) => {
+    const handleReceive = async (message) => {
       const isRelevant =
         (message.sender === selectedUser._id && message.receiver === user._id) ||
         (message.sender === user._id && message.receiver === selectedUser._id);
 
       if (isRelevant) {
+        const decrypted = await safeDecrypt(message, sharedKey)
         setMessages((prev) => {
           if (prev.some((m) => m._id === message._id)) return prev;
-          return [...prev, message];
+          return [...prev, decrypted];
         });
       }
     };
@@ -112,7 +163,7 @@ function ChatWindow({ selectedUser, onBack }) {
     return () => {
       socket.off("receiveMessage", handleReceive);
     };
-  }, [selectedUser, user]);
+  }, [selectedUser, user, sharedKey]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -280,7 +331,8 @@ function ChatWindow({ selectedUser, onBack }) {
       {/* Composer */}
       <MessageInput
         selectedUser={selectedUser}
-        disabled={!socketConnected}
+        sharedKey={sharedKey}
+        disabled={!socketConnected || !sharedKey}
       />
     </div>
   );

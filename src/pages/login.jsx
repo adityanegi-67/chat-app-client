@@ -5,6 +5,8 @@ import { motion } from "motion/react";
 import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import axiosInstance from "../api/axios.jsx";
 import { useAuth } from "../context/authContext.jsx";
+import { generateKeyPair, exportPublicKey } from "../crypto/crypto.js"
+import { savePrivateKey, getPrivateKey } from "../crypto/keyStore.js"
 
 function Login() {
   const navigate = useNavigate();
@@ -22,12 +24,32 @@ function Login() {
     setError("");
     setLoading(true);
     try {
+      // 1. Sign in / register with Google first
       const res = await axiosInstance.post("/auth/google", {
         idToken: credentialResponse.credential,
       });
 
       const { token, user: loggedInUser, needsUsername } = res.data.data;
+
+      // 2. Save auth state & token so axiosInstance sends the Bearer token
       login(token, loggedInUser);
+
+      // 3. Check if this browser already has the user's private key
+      const existingPrivateKey = await getPrivateKey(loggedInUser._id);
+
+      if (!existingPrivateKey) {
+        // Generate a new ECDH key pair for this user
+        const keyPair = await generateKeyPair();
+        const publicKeyStr = await exportPublicKey(keyPair.publicKey);
+
+        // Upload the public key to MongoDB
+        await axiosInstance.put("/users/public-key", {
+          publicKey: publicKeyStr,
+        });
+
+        // Save the private key locally in IndexedDB
+        await savePrivateKey(loggedInUser._id, keyPair.privateKey);
+      }
 
       navigate(needsUsername ? "/set-username" : "/chat", { replace: true });
     } catch (err) {

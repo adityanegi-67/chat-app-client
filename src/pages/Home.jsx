@@ -1,15 +1,29 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
+import { useAuth } from "../context/authContext.jsx";
 
-function StickyNote({ sender, message, rotate, className, colorClass, borderClass, labelClass }) {
+function StickyNote({
+  sender,
+  message,
+  rotate,
+  delay = 0,
+  className,
+  colorClass = "bg-white",
+  borderClass,
+  labelClass,
+}) {
   return (
-    <div
-      className={`absolute ${className} bg-blue border ${borderClass} px-4 py-3 rounded-sm shadow-[2px_3px_0_var(--tw-shadow-color)] max-w-[170px] ${colorClass}`}
-      style={{ transform: `rotate(${rotate}deg)` }}
+    <motion.div
+      initial={{ opacity: 0, y: 12, rotate: rotate - 2 }}
+      animate={{ opacity: 1, y: 0, rotate }}
+      transition={{ duration: 0.45, delay, ease: "easeOut" }}
+      className={`absolute ${className} ${colorClass} border ${borderClass} px-4 py-3 rounded-sm shadow-[3px_4px_0_rgba(24,24,27,0.08)] max-w-[190px]`}
     >
-      <p className={`font-mono text-[10px] mb-1 ${labelClass}`}>{sender}</p>
-      <p className="text-sm text-ink">{message}</p>
-    </div>
+      <p className={`font-mono text-[10px] tracking-wider mb-1 ${labelClass}`}>
+        {sender}
+      </p>
+      <p className="text-sm text-ink leading-snug">{message}</p>
+    </motion.div>
   );
 }
 
@@ -51,34 +65,48 @@ function HandArrow() {
 
 function Home() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const handlePrimaryAction = () => {
+    if (!user) {
+      navigate("/login");
+    } else if (!user.username) {
+      navigate("/set-username");
+    } else {
+      navigate("/chat");
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-paper relative overflow-hidden">
+    <div className="min-h-screen bg-paper relative overflow-hidden flex flex-col">
       <div
-        className="absolute inset-0 opacity-[0.03] pointer-events-none"
+        className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{
-          backgroundImage: "radial-gradient(black 1px, transparent 1px)",
-          backgroundSize: "14px 14px",
+          backgroundImage: "radial-gradient(#18181b 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
         }}
       />
 
-      <nav className="flex items-center justify-between px-8 py-6 max-w-5xl mx-auto w-full relative z-10">
-        <span className="font-display text-xl font-bold text-ink">ChatUp</span>
+      <nav className="flex items-center justify-between px-6 md:px-8 py-6 max-w-5xl mx-auto w-full relative z-10">
+        <span className="font-display text-2xl font-bold tracking-tight text-ink">
+          ChatUp
+        </span>
         <button
-          onClick={() => navigate("/login")}
-          className="text-sm font-medium text-ink hover:text-inkblue transition-colors"
+          onClick={handlePrimaryAction}
+          className="text-sm font-medium text-ink hover:text-inkblue transition-colors cursor-pointer px-3 py-1.5 rounded-full hover:bg-line/40"
         >
-          Sign in
+          {user ? "Open chat" : "Sign in"}
         </button>
       </nav>
 
-      <main className="relative max-w-5xl mx-auto w-full px-6 md:px-16 pt-10 pb-24 min-h-[480px]">
+      <main className="relative max-w-5xl mx-auto w-full px-6 md:px-16 pt-10 md:pt-16 pb-24 flex-1 flex items-center">
         <StickyNote
           sender="SHADOW"
           message="did you see the thing i sent"
           rotate={4}
-          className="hidden md:block top-4 right-8"
-          colorClass=""
+          delay={0.15}
+          className="hidden md:block top-10 right-12"
+          colorClass="bg-white"
           borderClass="border-line"
           labelClass="text-stone/70"
         />
@@ -86,7 +114,8 @@ function Home() {
           sender="YOU"
           message="yeah, give me a sec"
           rotate={-3}
-          className="hidden md:block top-32 right-24 bg-note-blue"
+          delay={0.28}
+          className="hidden md:block top-38 right-32"
           colorClass="bg-note-blue"
           borderClass="border-note-blue-border"
           labelClass="text-inkblue"
@@ -95,7 +124,8 @@ function Home() {
           sender="SHADOW"
           message="no rush"
           rotate={2}
-          className="hidden md:block top-60 right-4 bg-note-coral"
+          delay={0.4}
+          className="hidden md:block top-66 right-8"
           colorClass="bg-note-coral"
           borderClass="border-note-coral-border"
           labelClass="text-stone"
@@ -105,31 +135,31 @@ function Home() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="max-w-sm relative z-10"
+          className="max-w-md relative z-10"
         >
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-ink leading-[1.05] mb-1">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-[54px] font-bold text-ink leading-[1.05] mb-1">
             One line,
             <br />
             kept open.
           </h1>
           <WavyUnderline />
 
-          <p className="text-stone text-sm md:text-base leading-relaxed mb-4 max-w-xs">
+          <p className="text-stone text-base leading-relaxed mb-5 max-w-sm">
             Just you and one other person. No feed, no noise — ChatUp is a
             quieter place to talk.
           </p>
 
-          <p className="text-ink text-base mb-7">
+          <p className="text-ink text-base mb-8">
             <span className="line-through text-stone/50">ShutUp.</span>{" "}
-            <span className="font-bold">ChatUp is free.</span>
+            <span className="font-semibold">ChatUp is free.</span>
           </p>
 
           <div className="flex items-end gap-3">
             <button
-              onClick={() => navigate("/login")}
-              className="bg-ink text-paper text-sm font-semibold px-7 py-3 rounded-full hover:bg-stone transition-colors"
+              onClick={handlePrimaryAction}
+              className="bg-ink text-paper text-sm font-semibold px-7 py-3.5 rounded-full hover:bg-inkblue transition-colors cursor-pointer shadow-sm"
             >
-              Get started
+              {user ? "Go to your chats" : "Get started"}
             </button>
             <HandArrow />
           </div>
@@ -137,7 +167,7 @@ function Home() {
       </main>
 
       <footer className="text-center text-xs text-stone/60 py-8 relative z-10">
-        Built as a MERN + Socket.IO learning project.
+        Built as a MERN + Socket.IO project.
       </footer>
     </div>
   );

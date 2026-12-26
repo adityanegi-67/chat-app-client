@@ -5,13 +5,19 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "ChatUp", {
       body: data.body || "You have a new message.",
-      data: { url: data.url || "/" },
+      icon: "/favicon.ico",
+      badge: "/favicon.ico",
+      tag: "chatup-message",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
+      data: { url: data.url || "/chat" },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || "/";
+  const targetUrl = event.notification.data?.url || "/chat";
   event.waitUntil(clients.openWindow(targetUrl));
 });

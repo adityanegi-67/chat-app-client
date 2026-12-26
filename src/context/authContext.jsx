@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect} from "react"
 import { getSocket, connectSocket, disconnectSocket } from "../socket/socket.js"
+import { subscribeToPush } from "../utils/pushNotifications.js"
 
 const AuthContext = createContext()
 
@@ -15,11 +16,19 @@ export function AuthProvider({children}){
         }
     }, [])
 
+    useEffect( () => {
+        if(user){
+            connectSocket()
+            subscribeToPush().catch(console.error)
+        }
+    })
+
     const login = (token, userData) => {
         localStorage.setItem('token', token)
         localStorage.setItem('user', JSON.stringify(userData))
         setUser(userData)
         connectSocket()
+        subscribeToPush().catch(console.error)
     }
 
     const logout = () => {

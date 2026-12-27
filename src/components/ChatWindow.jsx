@@ -164,15 +164,23 @@ function ChatWindow({ selectedUser, onBack }) {
     const socket = getSocket();
     if (!socket || !selectedUser || !user || !sharedKey) return;
 
+    const getId = (val) =>
+      typeof val === "object" && val !== null ? val._id : val;
+
     const handleReceive = async (message) => {
+      const senderId = String(getId(message.sender));
+      const receiverId = String(getId(message.receiver));
+      const currentUserId = String(user._id);
+      const otherUserId = String(selectedUser._id);
+
       const isRelevant =
-        (message.sender === selectedUser._id && message.receiver === user._id) ||
-        (message.sender === user._id && message.receiver === selectedUser._id);
+        (senderId === otherUserId && receiverId === currentUserId) ||
+        (senderId === currentUserId && receiverId === otherUserId);
 
       if (isRelevant) {
-        const decrypted = await safeDecrypt(message, sharedKey)
+        const decrypted = await safeDecrypt(message, sharedKey);
         setMessages((prev) => {
-          if (prev.some((m) => m._id === message._id)) return prev;
+          if (prev.some((m) => String(m._id) === String(message._id))) return prev;
           return [...prev, decrypted];
         });
       }
@@ -183,7 +191,7 @@ function ChatWindow({ selectedUser, onBack }) {
     return () => {
       socket.off("receiveMessage", handleReceive);
     };
-  }, [selectedUser, user, sharedKey]);
+  }, [selectedUser?._id, user?._id, sharedKey, socketConnected]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {

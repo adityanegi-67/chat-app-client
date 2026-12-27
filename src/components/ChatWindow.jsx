@@ -53,12 +53,32 @@ function ChatWindow({ selectedUser, onBack }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [sharedKey, setSharedKey] = useState(null)
+  const [refreshTick, setRefreshTick] = useState(0)
   const [socketConnected, setSocketConnected] = useState(
     () => Boolean(getSocket()?.connected)
   );
   const [socketError, setSocketError] = useState("");
   const { user } = useAuth();
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        setRefreshTick((t) => t + 1);
+      }
+    };
+
+    const socket = getSocket();
+    const onConnect = () => setRefreshTick((t) => t + 1);
+
+    document.addEventListener("visibilitychange", onVisible);
+    socket?.on("connect", onConnect);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      socket?.off("connect", onConnect);
+    };
+  }, []);
 
   // Track socket connection state
   useEffect(() => {
@@ -115,7 +135,7 @@ function ChatWindow({ selectedUser, onBack }) {
 
     let cancelled = false;
     const fetchHistory = async () => {
-      setLoading(true);
+      if(messages.length === 0) setLoading(true);
       setSocketError("");
       try {
         const res = await axiosInstance.get(`/messages/${selectedUser._id}`);
@@ -137,7 +157,7 @@ function ChatWindow({ selectedUser, onBack }) {
     return () => {
       cancelled = true;
     };
-  }, [selectedUser?._id, sharedKey]);
+  }, [selectedUser?._id, sharedKey, refreshTick]);
 
   // Listen for live incoming messages
   useEffect(() => {
